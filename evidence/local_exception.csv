@@ -1,0 +1,3 @@
+﻿cell,cycle,record,draw,noise_mV,stride,method,start_1based,last_1based,last_voltage_V,unique_in_buffer,min_retained_V,max_retained_V,covers_grid
+Cell8,cyc6800,62,1,10,15,local_iso,21,141,4.051355046,47,3.681305866,3.99846735,False
+Cell8,cyc6800,62,1,10,15,iso,1,179,4.206181114,49,3.681305866,4.047734419,True

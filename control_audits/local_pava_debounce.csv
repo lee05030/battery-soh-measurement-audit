@@ -1,0 +1,4 @@
+m_consecutive,total_evals,full_ok,local_ok,extra_failures,mean_stop_frac_pct
+1,2585,2585,2584,1,83.42974093055076
+2,2585,2585,2585,0,84.74729435518711
+3,2585,2585,2585,0,85.51359738334713

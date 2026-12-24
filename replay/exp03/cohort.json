@@ -1,0 +1,50 @@
+{
+  "CS2_35": {
+    "n": 621,
+    "sha": "448ce2bc64cf63e52d8e9b3549ee601fca772a45d3027c15d9d4293f94e7017b"
+  },
+  "CS2_36": {
+    "n": 512,
+    "sha": "e5e43312c35ab4a465e68ca50930abd736f19212663fc14a0c7bf4451c6d0519"
+  },
+  "CS2_37": {
+    "n": 600,
+    "sha": "d7a742b9436de2179dcf2a9d4591a2d24ab983d05d494c72b3a740d799dfa0df"
+  },
+  "CS2_38": {
+    "n": 668,
+    "sha": "c1c26e60c6bb90f876117dbc1ba39a6db28fdc187a24a4d5e6fb32afa0f7d0d2"
+  },
+  "Cell1": {
+    "n": 78,
+    "sha": "1d99ceff13bd870811d8a86fe6bac3c5a6dd433d7ff750dfbbfa2f72513a8029"
+  },
+  "Cell2": {
+    "n": 72,
+    "sha": "65de4fdb52fb6911c6589c6a6e1a12487d6320c98499b00cf6019198643eaa54"
+  },
+  "Cell3": {
+    "n": 76,
+    "sha": "42ef93c0df3a6c1a0bae0f58514990da3599a24d5bf51c118e144dc1713f5d2a"
+  },
+  "Cell4": {
+    "n": 47,
+    "sha": "32b12557988ff73a1bb7f8885d2c2c3e2215510d1f669569f8cbd8b0728b4a7e"
+  },
+  "Cell5": {
+    "n": 45,
+    "sha": "69b73287ce5586b5480bcde719b0a28aafa777b015816360fd46b79eb28210dd"
+  },
+  "Cell6": {
+    "n": 46,
+    "sha": "28cf8bb3cfb08a7625038472aa9acf83603bf411362fc91f05f8c4358c656c1f"
+  },
+  "Cell7": {
+    "n": 77,
+    "sha": "dea8ec1ae91e73593e117de885ce901e33b8b9ab6ec75d8b8438633ce9a17358"
+  },
+  "Cell8": {
+    "n": 76,
+    "sha": "907829f644b2a0fbb1212cc0c158fae076bdd8dbd85d797d1abbc77be55d509e"
+  }
+}

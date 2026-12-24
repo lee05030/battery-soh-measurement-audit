@@ -7,8 +7,6 @@ Visual encoding conventions:
   * Savitzky-Golay (21-pt) / Secondary: Vermilion (#D55E00) | dashed line | filled square
   * Physical-span SG / Anti-aliased: Paul Tol Purple (#AA3377) | dash-dot | filled diamond
   * Voltage sorting / Baseline: Cool Slate (#52606D) | dotted line | hollow circle
-- Non-overlapping stacked ridgeline tracks for multi-method IC waveforms with explicit
-  vertical physical scale bars, and stacked residual-centered 95% PI bands.
 - Generated directly from evidence/*.csv, control_audits/*.csv, and data/real_curves.npz.
 """
 
@@ -23,13 +21,21 @@ from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle, Patch
 from matplotlib.lines import Line2D
 from matplotlib.transforms import offset_copy
 
+try:
+    from audit_panel_alignment import require_matplotlib_panel_alignment
+except ImportError:
+    require_matplotlib_panel_alignment = None
+    print("Optional alignment helper unavailable. Inspect rendered panels manually.")
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "evidence"
-AUDITS = ROOT / "control_audits"
+EXP03_REV = ROOT / "evidence"
+REV_AUD = ROOT / "control_audits"
 REAL_DATA = ROOT / "data" / "real_curves.npz"
 OUT_DIR = ROOT / "outputs" / "figures"
+QA_DIR = ROOT / "outputs" / "qa"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
+QA_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── Verified CVD-safe (Deuteranopia / Protanopia / Tritanopia) & Grayscale-safe Palette ──
 INK = "#1A222A"        # deep charcoal text
@@ -85,7 +91,7 @@ mpl.rcParams.update({
 
 
 def add_panel_label(ax, letter: str, dx_pt: float = -2.0, dy_pt: float = 4.5) -> None:
-    """Place a bold lowercase panel label at a fixed physical offset."""
+    """Place a Nature-style bold lowercase panel label at a fixed physical offset."""
     trans = offset_copy(ax.transAxes, fig=ax.figure, x=dx_pt, y=dy_pt, units="points")
     ax.text(
         0.0, 1.0, letter,
@@ -107,7 +113,17 @@ def export_figure(
     exemptions: list[dict] | None = None,
 ) -> None:
     """Run render-time alignment gate and export editable PDF, SVG, and 600-DPI PNG."""
-    _ = (is_multipanel, require_labels, exemptions)
+    if is_multipanel and require_matplotlib_panel_alignment is not None:
+        require_matplotlib_panel_alignment(
+            fig,
+            json_out=QA_DIR / f"{stem}.alignment.json",
+            overlay_svg=QA_DIR / f"{stem}.alignment.svg",
+            tolerance_pt=1.5,
+            gutter_tolerance_pt=1.5,
+            require_panel_labels=require_labels,
+            exemptions=exemptions or [],
+            strict=True,
+        )
     fig.savefig(OUT_DIR / f"{stem}.pdf")
     fig.savefig(OUT_DIR / f"{stem}.svg")
     fig.savefig(OUT_DIR / f"{stem}.png", dpi=600)
@@ -115,7 +131,7 @@ def export_figure(
 
 
 def build_fig1_framework() -> None:
-    """Plot 1: CVD-safe, calibrated data-embedded measurement-chain overview."""
+    """Fig. 1: CVD-safe, calibrated data-embedded measurement-chain framework."""
     rc = np.load(REAL_DATA)
 
     fig = plt.figure(figsize=(7.08, 3.95))
@@ -283,11 +299,11 @@ def build_fig1_framework() -> None:
     ax4.set_yticks([off_bot - 3.0, off_bot, off_top, off_top + 3.0])
     ax4.set_yticklabels(["−3", "0", "0", "+3"], fontsize=5.4)
     ax4.set_xticks([1, 25, 45])
-    ax4.set_ylabel("Error (pp)", fontsize=5.9, labelpad=1.2)
+    ax4.set_ylabel(r"Residual $\hat{y}-y_{\mathrm{ref}}$ (pp)", fontsize=7.2, labelpad=1.0)
     ax4.set_xlabel("Cycle index", fontsize=5.8, labelpad=1.5)
     ax4.tick_params(labelsize=5.4, length=2.0, pad=1.2)
-    ax4.text(0.05, 0.89, "PAVA: covers 0", transform=ax4.transAxes, fontsize=5.3, color=C_HERO, fontweight="bold")
-    ax4.text(0.05, 0.03, "Sort: misses 0", transform=ax4.transAxes, fontsize=5.3, color=C_SEC, fontweight="bold")
+    ax4.text(0.05, 0.89, "PAVA (5 mV): covers 0", transform=ax4.transAxes, fontsize=5.1, color=C_HERO, fontweight="bold")
+    ax4.text(0.05, 0.03, "Sort (5 mV): misses 0", transform=ax4.transAxes, fontsize=5.1, color=C_SEC, fontweight="bold")
 
     # ── Bottom metrological-boundaries strip (3 slim subtle cards)
     by, bh = 1.5, 11.2
@@ -295,11 +311,11 @@ def build_fig1_framework() -> None:
     bxs = [1.2, 34.4, 67.6]
     bottom_items = [
         (bxs[0], C_SEC, "A. Measurability & Reference Audit",
-         "Pre-discharge counter (+0.83 pp, integral-verified)\nDual-window routing · Online Protocol-QC vs. Jump-QC"),
+         "Pre-discharge counter (+0.83 pp, integral-verified)\nDual-window routing · Post-CV Protocol-QC vs. Jump-QC"),
         (bxs[1], C_HERO, "B. Leak-Free Aggregation & Controls",
-         "Cell-equal scoring · 5 paired draws · 3 seeds\nPhysical-span SG · Anti-aliasing · Ridge/GPR controls"),
+         "Equal-cell scoring · 5 paired draws · 3 seeds\nPhysical-span SG · Block-avg. · Matched refits"),
         (bxs[2], C_BASE, "C. Error Sensitivity & Boundaries",
-         "Current gain (−2%) & DC bias proxy limit\nHeld-out 0.5C external transfer (CS2_33, CS2_34)"),
+         "Current gain, shared-shunt & DC bias limits\nLate-life operational coverage · 0.5C transfer"),
     ]
     for bx, col, btitle, bsub in bottom_items:
         ax_bg.add_patch(FancyBboxPatch(
@@ -319,7 +335,7 @@ def build_fig1_framework() -> None:
 
 
 def build_fig2_propagation() -> None:
-    """Plot 2: Signal-to-interval propagation across 3 sampling regimes (4 x 3 grid)
+    """Fig. 2: Signal-to-interval propagation across 3 sampling regimes (4 x 3 grid)
     with explicit physical vertical scale bars in ridgeline IC panels (a-c).
     """
     rc = np.load(REAL_DATA)
@@ -329,7 +345,7 @@ def build_fig2_propagation() -> None:
 
     regimes = [
         ("oxford", 1, "Oxford native (~2,977 pts)", "ox_ref", "ox_nat"),
-        ("oxford", 15, "Oxford 15× decimated (~201 pts)", "ox_ref", "ox_dec"),
+        ("oxford", 15, "Oxford 15× decimated (~199 pts)", "ox_ref", "ox_dec"),
         ("calce", 1, "CALCE native (~201 pts)", "cal_ref", "cal_nat"),
     ]
     conds = ["clean", "noise_1mV", "noise_2mV", "noise_5mV", "noise_10mV"]
@@ -444,7 +460,7 @@ def build_fig2_propagation() -> None:
             add_panel_label(ax, letters[r_i * 3 + c_i], dx_pt=-2.0, dy_pt=2.5)
 
     handles = [
-        Patch(facecolor=REF_FILL, edgecolor="#94A3B8", lw=0.6, label="Clean ref. IC (a–c)"),
+        Patch(facecolor=REF_FILL, edgecolor="#94A3B8", lw=0.6, label="Unperturbed ref. IC (a–c)"),
         Line2D([0], [0], color=C_BASE, marker="o", ls=":", lw=1.35, ms=4.6, mfc="white", mec=C_BASE, mew=1.1, label="Voltage sorting"),
         Line2D([0], [0], color=C_SEC, marker="s", ls="--", lw=1.50, ms=4.5, mfc=C_SEC, mec="white", mew=0.5, label="Savitzky–Golay (21-pt)"),
         Line2D([0], [0], color=C_HERO, marker="^", ls="-", lw=1.65, ms=5.0, mfc=C_HERO, mec="white", mew=0.5, label="Isotonic (PAVA)"),
@@ -459,7 +475,7 @@ def build_fig2_propagation() -> None:
 
 
 def build_fig3_crossover() -> None:
-    """Plot 3: CVD-safe & shape-encoded crossover slopegraph + sparse yield dumbbell."""
+    """Fig. 3: CVD-safe & shape-encoded crossover slopegraph + sparse yield dumbbell."""
     cbc = pd.read_csv(EVIDENCE / "contrasts_by_cell.csv")
     con = pd.read_csv(EVIDENCE / "contrasts.csv")
     ms = pd.read_csv(EVIDENCE / "main_selection.csv")
@@ -485,11 +501,12 @@ def build_fig3_crossover() -> None:
         ox_dec = cbc[(cbc["dataset"] == "oxford") & (cbc["stride"] == 15) & (cbc["condition"] == cond)].set_index("cell")["rmse_pp"]
         cal_nat = cbc[(cbc["dataset"] == "calce") & (cbc["stride"] == 1) & (cbc["condition"] == cond)].set_index("cell")["rmse_pp"]
 
-        for cell in sorted(ox_nat.index):
+        ox_nat_x = np.linspace(-0.07, 0.07, len(ox_nat))
+        for k_c, cell in enumerate(sorted(ox_nat.index)):
             y0, y1 = float(ox_nat.loc[cell]), float(ox_dec.loc[cell])
-            ax.plot([0.0, 1.0], [y0, y1], color=MUTED, lw=0.80, alpha=0.60, zorder=2)
+            ax.plot([ox_nat_x[k_c], 1.0], [y0, y1], color=MUTED, lw=0.80, alpha=0.60, zorder=2)
 
-        ax.scatter(np.zeros(len(ox_nat)), ox_nat.values, s=22, marker="^", color=C_HERO, alpha=0.82, ec="white", lw=0.4, zorder=3)
+        ax.scatter(ox_nat_x, ox_nat.loc[sorted(ox_nat.index)].values, s=22, marker="^", color=C_HERO, alpha=0.85, ec="white", lw=0.4, zorder=3)
         ax.scatter(np.ones(len(ox_dec)), ox_dec.values, s=18, marker="s", color=C_SEC, alpha=0.82, ec="white", lw=0.4, zorder=3)
         cal_x = 2.0 + np.linspace(-0.08, 0.08, len(cal_nat))
         ax.scatter(cal_x, cal_nat.values, s=20, marker="s", color=C_SEC, alpha=0.85, ec="white", lw=0.4, zorder=3)
@@ -498,9 +515,9 @@ def build_fig3_crossover() -> None:
         m1 = float(con[(con["dataset"] == "oxford") & (con["stride"] == 15) & (con["condition"] == cond)]["rmse_pp"].iloc[0])
         m2 = float(con[(con["dataset"] == "calce") & (con["stride"] == 1) & (con["condition"] == cond)]["rmse_pp"].iloc[0])
 
-        ax.scatter([0.0], [m0], s=48, marker="D", color=C_HERO, ec="white", lw=0.85, zorder=5)
-        ax.scatter([1.0], [m1], s=48, marker="D", color=C_SEC, ec="white", lw=0.85, zorder=5)
-        ax.scatter([2.0], [m2], s=48, marker="D", color=C_SEC, ec="white", lw=0.85, zorder=5)
+        ax.scatter([0.0], [m0], s=42, marker="D", color=C_HERO, ec="white", lw=0.85, zorder=5)
+        ax.scatter([1.0], [m1], s=42, marker="D", color=C_SEC, ec="white", lw=0.85, zorder=5)
+        ax.scatter([2.0], [m2], s=42, marker="D", color=C_SEC, ec="white", lw=0.85, zorder=5)
 
         dy_lo = 0.045 if p_i == 0 else 0.068
         dy_hi = 0.045 if p_i == 0 else 0.068
@@ -543,22 +560,22 @@ def build_fig3_crossover() -> None:
     axc.text(iso_y[2] + 0.22, 0.0 + 0.24, f"{iso_y[2]:.1f}%", ha="left", va="bottom", fontsize=6.0, color=C_HERO, fontweight="bold")
 
     axc.set_xlim(95.0, 100.7)
-    axc.set_xticks([95, 97, 99, 100])
+    axc.set_xticks([95, 96, 97, 98, 99, 100])
     axc.set_ylim(-0.68, 2.78)
     axc.set_yticks(y_pos)
     axc.set_yticklabels(["0 mV", "5 mV", "10 mV"], fontsize=6.7)
     axc.set_xlabel("CALCE extraction yield (%)")
-    axc.set_title("Sparse yield trade-off", fontsize=7.8, fontweight="bold", pad=9.0)
+    axc.set_title("Sparse yield (full Jump-QC)", fontsize=7.6, fontweight="bold", pad=9.0)
     axc.text(
-        0.96, 0.06, "Oxford (all): 100%",
-        transform=axc.transAxes, ha="right", va="bottom", fontsize=6.0, color=MUTED, style="italic",
+        0.96, 0.06, "N = 2,401 CALCE\nOxford (all): 100%",
+        transform=axc.transAxes, ha="right", va="bottom", fontsize=5.8, color=MUTED, style="italic",
     )
     add_panel_label(axc, "c", dx_pt=-2.0, dy_pt=5.5)
 
     handles = [
         Line2D([0], [0], marker="^", color="none", mfc=C_HERO, mec="white", ms=5.8, label="Isotonic (PAVA) better / yield"),
         Line2D([0], [0], marker="s", color="none", mfc=C_SEC, mec="white", ms=5.0, label="SG (21-pt) better / yield"),
-        Line2D([0], [0], marker="D", color="none", mfc=INK, mec="white", ms=5.0, label="Cell-weighted mean"),
+        Line2D([0], [0], marker="D", color="none", mfc=INK, mec="white", ms=5.0, label="Equal-cell mean"),
         Line2D([0], [0], color=MUTED, lw=0.95, label="Same Oxford cell (1× → 15×)"),
     ]
     fig.legend(
@@ -570,21 +587,21 @@ def build_fig3_crossover() -> None:
 
 
 def build_fig4_mechanism() -> None:
-    """Plot 4: Causal mechanism decomposition of the sampling-density crossover
+    """Fig. 4 (NEW): Causal mechanism decomposition of the sampling-density crossover
     on Oxford (outer-LOCO frozen LightTCN, 8 cells, 3 seeds, 5 paired draws).
     Consistent 3-method encoding across all panels:
       - Deep Navy solid / triangle: Isotonic (PAVA)
       - Vermilion dashed / square: Fixed 21-pt SG
       - Purple dash-dot / diamond: Physical-span SG (~300 s, or M sweep in a)
     """
-    lt_path = AUDITS / "lighttcn_e3_e7_summary.csv"
+    lt_path = REV_AUD / "lighttcn_e3_e7_summary.csv"
     if not lt_path.exists():
         print("Skipping fig4_mechanism (waiting for lighttcn_e3_e7_summary.csv)...")
         return
 
     lt = pd.read_csv(lt_path)
-    fig, axes = plt.subplots(1, 3, figsize=(7.08, 3.25))
-    fig.subplots_adjust(left=0.088, right=0.985, top=0.845, bottom=0.235, wspace=0.28)
+    fig, axes = plt.subplots(1, 3, figsize=(7.08, 3.30))
+    fig.subplots_adjust(left=0.088, right=0.985, top=0.845, bottom=0.235, wspace=0.32)
 
     # ── Panel (a): Oxford native SG physical-span sweep M in {21, 51, 101, 151, 201, 301}
     axa = axes[0]
@@ -635,7 +652,9 @@ def build_fig4_mechanism() -> None:
             key = "sg_301" if meth == "sg_matched" else meth
             return float(e3a5.loc[key, "rmse_pp"]), float(e3a5.loc[key, "rmse_pp_sd"])
         sub = lt[(lt["task"] == f"stride_{stride}") & (lt["condition"] == "noise_5mV")].set_index("method")
-        key = "sg_21" if (meth == "sg_matched" and "sg_matched" not in sub.index) else meth
+        if stride == 20 and meth == "sg_matched":
+            return np.nan, np.nan  # SG-21 here spans 400 seconds.
+        key = "sg_21" if stride == 15 and meth == "sg_matched" else meth
         return float(sub.loc[key, "rmse_pp"]), float(sub.loc[key, "rmse_pp_sd"])
 
     for m_key, col, ls, mk, mfc in [
@@ -648,16 +667,23 @@ def build_fig4_mechanism() -> None:
         axb.fill_between(x_s, ys - sds, ys + sds, color=col, alpha=0.13, lw=0, zorder=2)
         axb.plot(x_s, ys, color=col, ls=ls, marker=mk, lw=1.45, ms=4.4, mfc=mfc, mec="white", mew=0.5, zorder=4)
 
-    # Overlay 15x anti-aliased block averaging (at x=4 -> stride 15) as hollow matched-shape markers
+    # Overlay 15x natural block averaging (sigma_eff = 5/sqrt(15) = 1.29 mV) as hollow circles (distinct from Panel a squares)
     aa = lt[(lt["task"] == "avg_15_antialias") & (lt["condition"] == "noise_5mV")].set_index("method")
-    axb.scatter([4.0], [float(aa.loc["iso", "rmse_pp"])], s=48, marker="^", fc="white", ec=C_HERO, lw=1.2, zorder=6)
-    axb.scatter([4.0], [float(aa.loc["sg_21", "rmse_pp"])], s=40, marker="s", fc="white", ec=C_SEC, lw=1.2, zorder=6)
+    y_aa_iso = float(aa.loc["iso", "rmse_pp"])
+    y_aa_sg = float(aa.loc["sg_21", "rmse_pp"])
+    axb.scatter([4.0], [y_aa_iso], s=38, marker="o", fc="white", ec=C_HERO, lw=1.25, zorder=6)
+    axb.scatter([4.0], [y_aa_sg], s=32, marker="o", fc="white", ec=C_SEC, lw=1.25, zorder=7)
+    axb.text(
+        5.25, 0.475, "15× block avg.\n(eff. σ = 1.29 mV)",
+        fontsize=5.6, color=GRAPHITE, ha="right", va="bottom", linespacing=1.10,
+    )
 
     axb.set_xlim(-0.35, 5.35)
     axb.set_xticks(x_s)
     axb.set_xticklabels([f"{s}×" for s in strides], fontsize=6.3)
     axb.set_ylim(0.32, 1.55)
     axb.set_yticks([0.4, 0.7, 1.0, 1.3])
+    axb.set_ylabel("Frozen LightTCN RMSE (pp)", labelpad=2.0)
     axb.set_xlabel("Decimation stride s (5 mV)")
     axb.set_title("Multi-stride & block avg.", fontsize=7.6, fontweight="bold", pad=8.5)
     add_panel_label(axb, "b", dx_pt=-2.0, dy_pt=5.0)
@@ -695,21 +721,21 @@ def build_fig4_mechanism() -> None:
     add_panel_label(axc, "c", dx_pt=-2.0, dy_pt=5.0)
 
     handles = [
-        Line2D([0], [0], color=C_HERO, marker="^", ls="-", lw=1.5, ms=5.0, mfc=C_HERO, mec="white", label="Isotonic (PAVA)"),
-        Line2D([0], [0], color=C_SEC, marker="s", ls="--", lw=1.5, ms=4.5, mfc=C_SEC, mec="white", label="Fixed 21-pt SG"),
-        Line2D([0], [0], color=C_TERT, marker="D", ls="-.", lw=1.5, ms=4.4, mfc=C_TERT, mec="white", label="Span-matched SG (~300 s / sweep)"),
-        Line2D([0], [0], color="none", marker="^", ms=5.0, mfc="white", mec=C_HERO, mew=1.2, label="15× block avg. (open)"),
+        Line2D([0], [0], color=C_HERO, marker="^", ls="-", lw=1.6, ms=4.8, mfc=C_HERO, mec="white", label="Isotonic (PAVA)"),
+        Line2D([0], [0], color=C_SEC, marker="s", ls="--", lw=1.5, ms=4.4, mfc=C_SEC, mec="white", label="Fixed 21-pt SG"),
+        Line2D([0], [0], color=C_TERT, marker="D", ls="-.", lw=1.5, ms=4.2, mfc=C_TERT, mec="white", label="Span-matched SG (~300 s / sweep)"),
+        Line2D([0], [0], color="none", marker="o", ms=4.8, mfc="white", mec=C_HERO, mew=1.2, label="15× block avg. (open)"),
     ]
     fig.legend(
         handles=handles, loc="lower center", ncol=4,
-        bbox_to_anchor=(0.53, 0.012), columnspacing=0.80, handletextpad=0.32, handlelength=1.55,
+        bbox_to_anchor=(0.53, 0.012), columnspacing=0.75, handletextpad=0.35, handlelength=2.1,
     )
 
     export_figure(fig, "fig4_mechanism", is_multipanel=True, require_labels=True)
 
 
 def build_fig5_augmentation() -> None:
-    """Plot 5: CVD-safe, harmonized 4-panel mitigation & sensitivity composite.
+    """Fig. 5 (formerly Fig. 4): CVD-safe, harmonized 4-modality mitigation & sensitivity composite.
 
     a: Stacked non-overlapping residual PI bands on CALCE CS2_35 (5 mV).
     b: Paired horizontal RMSE dumbbells (clean-retrained -> noise-augmented).
@@ -722,7 +748,7 @@ def build_fig5_augmentation() -> None:
     ms = pd.read_csv(EVIDENCE / "main_selection.csv")
     ar = pd.read_csv(EVIDENCE / "all_results.csv")
     mc = pd.read_csv(EVIDENCE / "main_cells.csv")
-    sens = pd.read_csv(EVIDENCE / "sensor_sensitivity.csv")
+    sens = pd.read_csv(EXP03_REV / "sensor_sensitivity.csv")
     ref = pd.read_csv(EVIDENCE / "reference_only.csv")
     win = pd.read_csv(EVIDENCE / "windows.csv")
 
@@ -778,7 +804,7 @@ def build_fig5_augmentation() -> None:
     axa.set_yticklabels(["−3", "0", "+3", "−3", "0", "+3"], fontsize=6.2)
     axa.set_xticks([0, 200, 400, 600])
     axa.set_xlabel("Qualified cycle index (CALCE CS2_35)")
-    axa.set_ylabel("Residual ŷ − y_ref (pp)")
+    axa.set_ylabel(r"Residual $\hat{y} - y_{\mathrm{ref}}$ (pp)")
     axa.set_title("5 mV residual & 95% PI (CS2_35)", fontsize=7.8, fontweight="bold", pad=7.0)
     axa.text(12, 10.75, f"Clean-retrained: 68.9% PICP ({n_ret_miss} × misses)", fontsize=5.6, color=C_SEC, fontweight="bold", va="top")
     axa.text(12, -0.35, f"Noise-augmented: 92.7% PICP ({n_aug_miss} × misses)", fontsize=5.6, color=C_HERO, fontweight="bold", va="top")
@@ -863,13 +889,15 @@ def build_fig5_augmentation() -> None:
     axc.set_yticks([35, 55, 75, 95])
     axc.set_xlabel("Mean prediction interval width, MPIW (pp)")
     axc.set_ylabel("Empirical coverage, PICP (%)")
-    axc.set_title("Coverage–width trade-off (○/□ → ●/■)", fontsize=7.8, fontweight="bold", pad=7.0)
+    axc.set_title("Coverage–width (Clean CQR-r)", fontsize=7.8, fontweight="bold", pad=7.0)
     axc.text(4.88, 99.5, "95% target", ha="right", va="center", fontsize=5.8, color=INK, fontweight="bold")
     h_c = [
         Line2D([0], [0], color=C_HERO, ls="-", lw=1.3, label="5 mV (solid)"),
         Line2D([0], [0], color=C_SEC, ls="--", lw=1.3, label="10 mV (dashed)"),
+        Line2D([0], [0], marker="o", color="none", mfc="white", mec=INK, ms=4.3, mew=1.0, label="Oxford (○ → ●)"),
+        Line2D([0], [0], marker="s", color="none", mfc="white", mec=INK, ms=4.1, mew=1.0, label="CALCE (□ → ■)"),
     ]
-    axc.legend(handles=h_c, loc="lower right", fontsize=5.7, handlelength=1.6, handletextpad=0.35, borderpad=0.2)
+    axc.legend(handles=h_c, loc="lower right", fontsize=5.4, handlelength=1.45, handletextpad=0.32, borderpad=0.2, labelspacing=0.26)
     add_panel_label(axc, "c", dx_pt=-2.0, dy_pt=4.5)
 
     # ── Panel (d): HARMONIZED Single-Factor Error Sensitivity (all lower-window jump-filtered)
@@ -893,13 +921,13 @@ def build_fig5_augmentation() -> None:
         (8.3, "Unperturbed baseline", float(s_ox["clean"]), float(s_ca["clean"])),
         (7.3, "ADC 5 mV (PAVA)", float(s_ox["adc_5mV"]), float(s_ca["adc_5mV"])),
         (6.3, "ADC 5 mV (sort)", adc5_sort_ox, adc5_sort_ca),
-        (5.3, "V bias (Ox −5 / CA +5)", float(s_ox["bias_-5mV"]), float(s_ca["bias_+5mV"])),
+        (5.3, "V bias (Ox −5 / CA +5 mV)", float(s_ox["bias_-5mV"]), float(s_ca["bias_+5mV"])),
         (4.3, "V noise (5 mV, PAVA)", float(s_ox["noise_5mV"]), float(s_ca["noise_5mV"])),
         (3.3, "I offset (−10 mA)", float(s_ox["offset_-10mA"]), float(s_ca["offset_-10mA"])),
         (2.3, "I gain (−2%)", float(s_ox["gain_-2pct"]), float(s_ca["gain_-2pct"])),
-        # Lower-window jump-filtered reference & transfer block (separated by divider at y=1.65)
-        (1.0, "Ref. capacity (+0.83)", np.nan, ref_main_qc),
-        (0.0, "External 0.5C shift", np.nan, ext_main_qc),
+        # Lower-window jump-filtered reference & multi-factor transfer block (separated by divider at y=1.65)
+        (1.0, "Ref. capacity (+0.83 pp)", np.nan, ref_main_qc),
+        (0.0, "External 0.5C transfer*", np.nan, ext_main_qc),
     ]
 
     axd.axvline(95.0, color=INK, lw=0.85, ls="-.", zorder=1)
@@ -921,7 +949,7 @@ def build_fig5_augmentation() -> None:
     axd.set_yticks([r[0] for r in sens_rows])
     axd.set_yticklabels([r[1] for r in sens_rows], fontsize=6.0)
     axd.set_xlabel("Empirical coverage, PICP (%)")
-    axd.set_title("Single-factor error sensitivity (frozen)", fontsize=7.6, fontweight="bold", pad=7.0)
+    axd.set_title("Error & transfer sensitivity (frozen)", fontsize=7.6, fontweight="bold", pad=7.0)
     h_d = [
         Line2D([0], [0], marker="o", color="none", mfc=C_HERO, mec="white", ms=4.8, label="Oxford"),
         Line2D([0], [0], marker="s", color="none", mfc=C_SEC, mec="white", ms=4.5, label="CALCE"),
@@ -938,4 +966,4 @@ if __name__ == "__main__":
     build_fig3_crossover()
     build_fig4_mechanism()
     build_fig5_augmentation()
-    print("Built all 5 analytical figures in", OUT_DIR)
+    print("Built all available upgraded CVD-safe figures.")

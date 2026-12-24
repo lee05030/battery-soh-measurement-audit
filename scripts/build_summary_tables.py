@@ -50,7 +50,7 @@ def build_table1() -> None:
     lines = [
         r"\begin{table}[!htbp]",
         r"\centering",
-        r"\caption{CALCE window measurability, offline jump-filter sensitivity, and held-out external 0.5C transfer under the corrected pre-discharge capacity reference (LightTCN-CQR-r, 250 epochs, three seeds). All Oxford cycles ($517/517$ across $8$ cells) are extractable in the lower window. RMSE, MPIW, and Winkler are in SOH percentage points (pp); PICP and worst-cell Min PICP are in percent.}",
+        r"\caption{CALCE window measurability, offline jump-filter sensitivity, and held-out external 0.5C transfer under the corrected pre-discharge capacity reference (LightTCN-CQR-r, 250 epochs, three seeds). All retained Oxford cycles ($517/517$ across $8$ cells) are extractable in the lower window. RMSE, MPIW, and Winkler are in SOH percentage points (pp); PICP and worst-cell Min PICP are in percent.}",
         r"\label{tab:windows}",
         r"\footnotesize",
         r"\setlength{\tabcolsep}{4pt}",
@@ -79,7 +79,7 @@ def build_table1() -> None:
         r"}",
         r"\vspace{3pt}",
         r"\begin{minipage}{\textwidth}\scriptsize",
-        r"$^a$Jump-filtered rows exclude test records with offline reference SOH jumps $>8\;\mathrm{pp}$ ($73$ lower-window and $94$ dual-window development records; $71/73$ and $92/94$ exhibit incomplete CV termination with terminal current $I_{\mathrm{end}} > 0.10\;\mathrm{A}$). Development denominators exclude four duplicate Arbin worksheets that fail window extraction ($3{,}527$ total and $1{,}135$ with $\mathrm{SOH} < 80\%$; raw workbook counts were $3{,}531$ and $1{,}139$). Development models are trained and calibrated on jump-filtered folds; extended cohort tables (\texttt{build\_extended\_tables.py}) verify nested-LOCO LightTCN+CQR-r, Ridge, and GPR behavior across Eligible, end-of-charge (post-CV, label-free) Protocol-QC ($I_{\mathrm{end}} \le 0.10\;\mathrm{A}$), and Jump-filtered cohorts, including the $\mathrm{SOH} < 80\%$ subgroup. The $0.01$ percentage-point PICP difference between Table~\ref{tab:windows} ($95.36\%$) and Table~\ref{tab:baselines} ($95.37\%$) reflects independent GPU reruns of the identical pipeline.",
+        r"$^a$Jump-filtered rows exclude test records with offline reference SOH jumps $>8\;\mathrm{pp}$ ($73$ lower-window and $94$ dual-window development records; $71/73$ and $92/94$ exhibit incomplete CV termination with terminal current $I_{\mathrm{end}} > 0.10\;\mathrm{A}$). Development denominators exclude four failed candidate cycles identified by duplicate worksheet hashes ($3{,}527$ total and $1{,}135$ with $\mathrm{SOH} < 80\%$; raw workbook counts were $3{,}531$ and $1{,}139$). Development models are trained and calibrated on jump-filtered folds; extended cohort tables (\texttt{build\_extended\_tables.py}) verify nested-LOCO LightTCN+CQR-r, Ridge, and GPR behavior across Eligible, end-of-charge (post-CV, label-free) Protocol-QC ($I_{\mathrm{end}} \le 0.10\;\mathrm{A}$), and Jump-filtered cohorts, including the $\mathrm{SOH} < 80\%$ subgroup. The $0.01$ percentage-point PICP ($95.36\%$ vs.\ $95.37\%$) and $0.05$ percentage-point Min PICP ($87.28\%$ vs.\ $87.33\%$) differences between Table~\ref{tab:windows} and Table~\ref{tab:baselines} reflect independent GPU reruns of the identical pipeline.",
         r"\end{minipage}",
         r"\end{table}",
     ]
@@ -130,9 +130,6 @@ def build_table2() -> None:
             rc, ro = bc.loc[mkey], bo.loc[mkey]
             rc_str = f"{rc['rmse_pp']:.3f} $\\pm$ {rc['rmse_pp_sd']:.3f}" if pd.notna(rc["rmse_pp_sd"]) else f"{rc['rmse_pp']:.3f}"
             ro_str = f"{ro['rmse_pp']:.3f} $\\pm$ {ro['rmse_pp_sd']:.3f}" if pd.notna(ro["rmse_pp_sd"]) else f"{ro['rmse_pp']:.3f}"
-            if bold:
-                rc_str = f"\\textbf{{{rc_str}}}"
-                ro_str = f"\\textbf{{{ro_str}}}"
             lines.append(
                 f"{mlbl} & {rc_str} & {fnum(rc['picp_pct'],2)} & {fnum(rc['min_cell_picp_pct'],2)} & {fnum(rc['winkler_pp'],3)} & "
                 f"{ro_str} & {fnum(ro['picp_pct'],2)} & {fnum(ro['min_cell_picp_pct'],2)} & {fnum(ro['winkler_pp'],3)} \\\\"
@@ -210,7 +207,7 @@ def build_table3() -> None:
         r"}",
         r"\vspace{3pt}",
         r"\begin{minipage}{\textwidth}\scriptsize",
-        r"Units: RMSE, MPIW, and Winkler (Wink.) in SOH pp; PICP and worst-cell coverage (Min) in percent. On Oxford, negative calibration margins ($\hat{\alpha} < 0$) under clean/mixed/quality CQR-r cause LOCO interval trimming relative to uncalibrated QR; one-sided clamping $\hat{\alpha}_+ = \max(\hat{\alpha}, 0)$ acts as an empirical safeguard against finite-sample interval shrinkage, raising Oxford $10\;\mathrm{mV}$ quality-grouped Min PICP from $76.54\%$ to $83.12\%$ and improving Winkler ($2.650 \to 2.603\;\mathrm{pp}$; extended CQR margin table).",
+        r"Units: RMSE, MPIW, and Winkler (Wink.) in SOH pp; PICP and worst-cell coverage (Min) in percent. On Oxford, negative calibration margins ($\hat{\gamma} < 0$) under clean, mixed, and quality-grouped CQR-r trim intervals relative to uncalibrated QR; one-sided clamping $\hat{\gamma}_+ = \max(\hat{\gamma}, 0)$ raises Oxford $10\;\mathrm{mV}$ quality-grouped Min PICP from $76.54\%$ to $83.12\%$ ($2.650 \to 2.603\;\mathrm{pp}$ Winkler), though uncalibrated augmented QR retains lower Winkler ($2.484\;\mathrm{pp}$). Separating $5$ and $10\;\mathrm{mV}$ into a 4-band split ($[1.5, 3.5, 7.5]\;\mathrm{mV}$) reduces clean-retrained CALCE $5\;\mathrm{mV}$ MPIW to $7.19\;\mathrm{pp}$ (still $1.99\times$ wider than augmented $3.60\;\mathrm{pp}$) while raising $10\;\mathrm{mV}$ MPIW to $18.21\;\mathrm{pp}$ ($3.72\times$ wider than augmented $4.90\;\mathrm{pp}$; extended CQR margin table).",
         r"\end{minipage}",
         r"\end{table}",
     ]

@@ -1,9 +1,0 @@
-dataset,condition,n_total,n_fallback,fallback_pct
-calce,noise_10mV,2401,81,3.3735943356934612
-calce,noise_1mV,2401,8,0.3331945022907122
-calce,noise_2mV,2401,12,0.4997917534360683
-calce,noise_5mV,2401,24,0.9995835068721366
-oxford,noise_10mV,517,0,0.0
-oxford,noise_1mV,517,0,0.0
-oxford,noise_2mV,517,0,0.0
-oxford,noise_5mV,517,0,0.0
